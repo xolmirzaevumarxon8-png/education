@@ -1,0 +1,186 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  TEACHER
+  PARENT
+  STUDENT
+}
+
+enum Status {
+  ACTIVE
+  INACTIVE
+}
+
+model User {
+  id        String   @id @default(uuid())
+  firstName String
+  lastName  String
+  phone     String   @unique
+  email     String?  @unique
+  password  String
+  role      Role     @default(STUDENT)
+  status    Status   @default(ACTIVE)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations depending on role
+  teacherGroups Group[] @relation("TeacherGroups")
+  studentGroups StudentGroup[]
+  lessons       Lesson[] @relation("TeacherLessons")
+  attendances   Attendance[]
+  payments      Payment[]
+  ratings       Rating[]
+}
+
+model Branch {
+  id        String   @id @default(uuid())
+  name      String
+  address   String
+  phone     String
+  status    Status   @default(ACTIVE)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  rooms     Room[]
+}
+
+model Course {
+  id        String   @id @default(uuid())
+  name      String
+  duration  Int      // in months
+  price     Float
+  status    Status   @default(ACTIVE)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  groups    Group[]
+}
+
+model Room {
+  id        String   @id @default(uuid())
+  name      String
+  capacity  Int
+  status    Status   @default(ACTIVE)
+  branchId  String
+  branch    Branch   @relation(fields: [branchId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  schedules Schedule[]
+}
+
+model Group {
+  id        String   @id @default(uuid())
+  name      String
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id])
+  teacherId String
+  teacher   User     @relation("TeacherGroups", fields: [teacherId], references: [id])
+  startDate DateTime
+  endDate   DateTime
+  status    Status   @default(ACTIVE)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  students  StudentGroup[]
+  schedules Schedule[]
+  lessons   Lesson[]
+  ratings   Rating[]
+}
+
+model StudentGroup {
+  id        String   @id @default(uuid())
+  studentId String
+  student   User     @relation(fields: [studentId], references: [id])
+  groupId   String
+  group     Group    @relation(fields: [groupId], references: [id])
+  joinDate  DateTime @default(now())
+  status    Status   @default(ACTIVE)
+
+  @@unique([studentId, groupId])
+}
+
+model Schedule {
+  id        String   @id @default(uuid())
+  groupId   String
+  group     Group    @relation(fields: [groupId], references: [id])
+  roomId    String
+  room      Room     @relation(fields: [roomId], references: [id])
+  dayOfWeek Int      // 1-7 (Monday-Sunday)
+  startTime String   // e.g. "14:00"
+  endTime   String   // e.g. "16:00"
+}
+
+model Lesson {
+  id        String   @id @default(uuid())
+  groupId   String
+  group     Group    @relation(fields: [groupId], references: [id])
+  teacherId String
+  teacher   User     @relation("TeacherLessons", fields: [teacherId], references: [id])
+  topic     String
+  date      DateTime
+  status    String   @default("PLANNED") // PLANNED, COMPLETED, CANCELLED
+
+  attendances Attendance[]
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+}
+
+model Attendance {
+  id        String   @id @default(uuid())
+  lessonId  String
+  lesson    Lesson   @relation(fields: [lessonId], references: [id])
+  studentId String
+  student   User     @relation(fields: [studentId], references: [id])
+  status    AttendanceStatus
+  reason    String?  // reason for absence/lateness
+}
+
+model Rating {
+  id        String   @id @default(uuid())
+  studentId String
+  student   User     @relation(fields: [studentId], references: [id])
+  groupId   String
+  group     Group    @relation(fields: [groupId], references: [id])
+  homework  Int      @default(0)
+  quiz      Int      @default(0)
+  speaking  Int      @default(0)
+  listening Int      @default(0)
+  totalScore Int     @default(0)
+  date      DateTime @default(now())
+}
+
+enum PaymentType {
+  CASH
+  CARD
+  CLICK
+  PAYME
+}
+
+model Payment {
+  id        String   @id @default(uuid())
+  studentId String
+  student   User     @relation(fields: [studentId], references: [id])
+  amount    Float
+  type      PaymentType
+  date      DateTime @default(now())
+  status    String   @default("COMPLETED") // PENDING, COMPLETED, FAILED
+}
+
+// Discount, Grant, Transfer, Finance, CallLogs... can be added later as needed
